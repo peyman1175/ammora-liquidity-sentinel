@@ -1,6 +1,5 @@
 "use client";
 import { useState, useEffect } from "react";
-import { graduationChecker } from "@/lib/ammora/engine";
 
 export default function GraduationMonitor() {
   const [maxCap, setMaxCap] = useState("100");
@@ -15,6 +14,7 @@ export default function GraduationMonitor() {
     const maxNum = parseFloat(maxCap);
     const fillNum = parseFloat(fill);
 
+    // بررسی ایمن بودن اعداد برای جلوگیری از کرش
     if (!maxCap || !fill || isNaN(maxNum) || isNaN(fillNum) || maxNum <= 0 || fillNum < 0) {
       setStatus({
         isReady: false,
@@ -24,26 +24,9 @@ export default function GraduationMonitor() {
       return;
     }
 
-    try {
-      // محدود کردن رقم اعشار برای جلوگیری از خطای BigInt
-      const safeMax = BigInt(Math.round(Math.min(maxNum, 1e12) * 1e6)) * 1000000000000n;
-      const safeFill = BigInt(Math.round(Math.min(fillNum, 1e12) * 1e6)) * 1000000000000n;
-
-      const result = graduationChecker.calculateBondingMaturity(safeFill, safeMax);
-
-      if (result && typeof result.statusType === "string" && typeof result.action === "string") {
-        setStatus({
-          isReady: Boolean(result.isReady),
-          statusType: result.statusType,
-          action: result.action,
-        });
-        return;
-      }
-    } catch {
-      // در صورت بروز خطا در SDK، محاسبه جایگزین اجرا می‌شود
-    }
-
+    // محاسبه دقیق درصد پیشرفت به صورت کاملاً مستقل
     const ratio = (fillNum / maxNum) * 100;
+    
     if (ratio >= 100) {
       setStatus({
         isReady: true,
