@@ -11,7 +11,7 @@ export default function Home() {
     async function loadData() {
       try {
         const response = await dataClient.getLaunches({ chainId: 91342n });
-        setLaunches(response.launches || []);
+        setLaunches(response.items || []); 
       } catch (err) {}
     }
     loadData();
