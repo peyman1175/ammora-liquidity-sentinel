@@ -1,33 +1,94 @@
 "use client";
-import { useState } from "react";
-import { simulateGraduationSafety } from "@/lib/ammora/engine";
+import { useState, useEffect } from "react";
+import { graduationChecker } from "@/lib/ammora/engine";
 
 export default function GraduationMonitor() {
-  const [maxInput, setMaxInput] = useState<string>("100");
-  const [fill, setFill] = useState<string>("98");
+  const [maxCap, setMaxCap] = useState("100");
+  const [fill, setFill] = useState("98");
+  const [status, setStatus] = useState<any>(null);
 
-  const results = simulateGraduationSafety(
-    BigInt(parseFloat(maxInput || "0") * 1e18),
-    BigInt(parseFloat(fill || "0") * 1e18)
-  );
+  useEffect(() => {
+    // جلوگیری از کرش کردن در صورت خالی بودن فیلدها
+    if (maxCap === "" || fill === "") {
+       setStatus({
+           isReady: false,
+           progress: 0,
+           statusType: "Waiting for valid input",
+           action: "..."
+       });
+       return;
+    }
+
+    try {
+      // تبدیل امن رشته به عدد با جلوگیری از NaN
+      const maxNumber = Number(maxCap);
+      const fillNumber = Number(fill);
+
+      if (isNaN(maxNumber) || isNaN(fillNumber) || maxNumber === 0) {
+         setStatus({
+           isReady: false,
+           progress: 0,
+           statusType: "Invalid parameters",
+           action: "Check inputs"
+         });
+         return;
+      }
+
+      // استفاده از موتور محاسباتی آمورا با مقادیر BigInt
+      const maxBigInt = BigInt(Math.floor(maxNumber * 1e18));
+      const fillBigInt = BigInt(Math.floor(fillNumber * 1e18));
+      
+      const result = graduationChecker.calculateBondingMaturity(fillBigInt, maxBigInt);
+      setStatus(result);
+    } catch (err) {
+       setStatus({
+           isReady: false,
+           progress: 0,
+           statusType: "Calculation Error",
+           action: "Check inputs"
+       });
+    }
+  }, [maxCap, fill]);
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 shadow-2xl">
+    <div className="bg-gray-950 border border-gray-900 rounded-xl p-6 h-fit">
       <h3 className="text-xl font-bold text-blue-400 mb-2">Graduation Boundary Analyst</h3>
-      <p className="text-xs text-gray-400 mb-6">Test bonding curves nearing ARL migration</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <p className="text-xs text-gray-500 mb-6">Test bonding curves nearing ARL migration</p>
+
+      <div className="grid grid-cols-2 gap-4 mb-8">
         <div>
-          <label className="block text-xs text-gray-400 mb-2">Max Capacity ($tAMM)</label>
-          <input type="number" value={maxInput} onChange={(e) => setMaxInput(e.target.value)} className="w-full bg-gray-950 border border-gray-800 rounded px-3 py-2 text-sm text-white focus:border-blue-500 outline-none" />
+          <label className="text-[10px] uppercase tracking-wider text-gray-500 block mb-2">Max Capacity ($tAMM)</label>
+          <input 
+            type="number" 
+            value={maxCap}
+            onChange={(e) => setMaxCap(e.target.value)}
+            className="w-full bg-gray-900 border border-gray-800 rounded p-2 text-white font-mono text-sm focus:border-blue-500 outline-none"
+          />
         </div>
         <div>
-          <label className="block text-xs text-gray-400 mb-2">Swap Fill ($tAMM)</label>
-          <input type="number" value={fill} onChange={(e) => setFill(e.target.value)} className="w-full bg-gray-950 border border-gray-800 rounded px-3 py-2 text-sm text-white focus:border-blue-500 outline-none" />
+          <label className="text-[10px] uppercase tracking-wider text-gray-500 block mb-2">Swap Fill ($tAMM)</label>
+          <input 
+            type="number" 
+            value={fill}
+            onChange={(e) => setFill(e.target.value)}
+            className="w-full bg-gray-900 border border-gray-800 rounded p-2 text-white font-mono text-sm focus:border-blue-500 outline-none"
+          />
         </div>
       </div>
-      <div className="bg-gray-950 p-4 rounded-lg border border-gray-850 space-y-4 text-sm">
-        <div className="flex justify-between"><span className="text-gray-400">Status type:</span><span className="text-teal-400 font-bold">{results.fillType ? 'Graduation-Boundary' : 'Regular Trade'}</span></div>
-        <div className="flex justify-between"><span className="text-gray-400">Migration:</span>{results.isReadyToMigrate ? <span className="text-emerald-400 font-bold animate-pulse">Ready for migrate()</span> : <span className="text-amber-500">Accumulating</span>}</div>
+
+      <div className="border border-gray-800 rounded-lg p-4 space-y-4">
+        <div className="flex justify-between items-center text-sm">
+          <span className="text-gray-400">Status type:</span>
+          <span className={`font-bold ${status?.isReady ? 'text-teal-400' : 'text-yellow-400'}`}>
+            {status?.statusType || "..."}
+          </span>
+        </div>
+        <div className="flex justify-between items-center text-sm">
+          <span className="text-gray-400">Migration:</span>
+          <span className={`font-mono ${status?.isReady ? 'text-teal-400' : 'text-gray-500'}`}>
+            {status?.action || "..."}
+          </span>
+        </div>
       </div>
     </div>
   );
